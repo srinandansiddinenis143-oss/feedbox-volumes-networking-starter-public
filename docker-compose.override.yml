@@ -1,0 +1,19 @@
+# Development-only settings. `docker compose up` merges this file automatically.
+# For a production-like run without it:
+#   docker compose -f docker-compose.yml up --build
+services:
+  api:
+    # Live reload: nodemon restarts the server when source files change.
+    command: ["npx", "nodemon", "--legacy-watch", "server.js"]
+    volumes:
+      # Bind mount the source so edits on the host show up in the container.
+      - ./:/app
+      # Keep the container's own node_modules instead of the host's.
+      - /app/node_modules
+    environment:
+      NODE_ENV: development
+
+  web:
+    volumes:
+      # Edit client/index.html and refresh the browser, no rebuild needed.
+      - ./client/index.html:/usr/share/nginx/html/index.html:ro

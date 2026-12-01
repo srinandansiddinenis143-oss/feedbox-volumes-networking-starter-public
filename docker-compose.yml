@@ -1,8 +1,21 @@
 services:
   db:
-    image: postgres:15
+    image: postgres:15-alpine
     env_file:
       - .env
+    # Named volume: messages survive `docker compose down` and container rebuilds.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Only the API talks to the database. No published port: the DB is not
+    # reachable from the host or from the web container.
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
 
   api:
     build: .
@@ -10,12 +23,29 @@ services:
       - "5000:5000"
     env_file:
       - .env
+    # backend: reaches `db` by service name. frontend: shared with `web`.
+    networks:
+      - backend
+      - frontend
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    restart: unless-stopped
 
   web:
     build: ./client
     ports:
       - "3000:80"
+    # The browser calls the API on localhost:5000; web never needs the database.
+    networks:
+      - frontend
     depends_on:
       - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+
+networks:
+  backend:
+  frontend:
